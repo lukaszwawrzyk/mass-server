@@ -6,7 +6,9 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock
 
 from music_assistant_models.enums import PlaybackState, PlayerType
+from music_assistant_models.player import PlayerMedia
 from music_assistant_models.player_queue import PlayerQueue
+from music_assistant_models.queue_item import QueueItem
 
 from music_assistant.controllers.player_queues import PlayerQueuesController
 from music_assistant.controllers.player_queues.state import PlayerQueueData
@@ -14,7 +16,7 @@ from music_assistant.controllers.player_queues.state import PlayerQueueData
 
 def _controller() -> Any:
     """Build a queue controller with one active playing queue."""
-    ctrl = PlayerQueuesController.__new__(PlayerQueuesController)
+    ctrl: Any = PlayerQueuesController.__new__(PlayerQueuesController)
     ctrl.logger = Mock()
     ctrl.mass = Mock()
     ctrl.mass.cancel_timer = Mock()
@@ -28,10 +30,13 @@ def _controller() -> Any:
         active=True,
         display_name="Q1",
         available=True,
-        items=0,
+        items=1,
         state=PlaybackState.PLAYING,
     )
-    ctrl._queue_data = {"q1": PlayerQueueData(queue=queue)}
+    queue_data = PlayerQueueData(queue=queue)
+    # the item the player reports must be in the queue to count as its current item
+    queue_data.items = [QueueItem(queue_id="q1", queue_item_id="item", name="item", duration=180)]
+    ctrl._queue_data = {"q1": queue_data}
     return ctrl
 
 
@@ -41,6 +46,11 @@ def _player(state: PlaybackState) -> Mock:
     player.type = PlayerType.PLAYER
     player.player_id = "q1"
     player.extra_data = {}
+    player.active_output_protocol = None
+    player.resolve_output_player.return_value = player
+    player.current_media = PlayerMedia(
+        uri="http://ma/flow/session/q1/item/player.flac", source_id="q1", queue_item_id="item"
+    )
     player.state.playback_state = state
     player.state.active_source = "q1"
     return player

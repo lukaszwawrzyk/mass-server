@@ -66,11 +66,14 @@ def _controller() -> PlayerQueuesController:
 
 def _player(state: PlaybackState, stream_elapsed: float) -> Any:
     """Return a player reporting its position within the stream it was sent."""
-    return SimpleNamespace(
+    player = SimpleNamespace(
         player_id=QUEUE_ID,
         type=PlayerType.PLAYER,
+        extra_data={},
         active_output_protocol=None,
-        current_media=SimpleNamespace(source_id=QUEUE_ID, queue_item_id="book", uri=None),
+        current_media=SimpleNamespace(
+            source_id=QUEUE_ID, queue_item_id="book", uri=None, media_type=None
+        ),
         state=SimpleNamespace(
             name="P",
             available=True,
@@ -80,6 +83,8 @@ def _player(state: PlaybackState, stream_elapsed: float) -> Any:
             group_members=[],
         ),
     )
+    player.resolve_output_player = lambda: player
+    return player
 
 
 @pytest.mark.parametrize(

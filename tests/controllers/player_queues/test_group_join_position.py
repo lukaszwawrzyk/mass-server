@@ -85,7 +85,10 @@ def _member(state: PlaybackState, elapsed: float, *, synced_to: str | None = Non
         extra_data={},
         active_output_protocol=None,
         current_media=SimpleNamespace(
-            source_id=source, queue_item_id="other" if synced_to else "own", uri=None
+            source_id=source,
+            queue_item_id="other" if synced_to else "own",
+            uri=None,
+            media_type=None,
         ),
         state=SimpleNamespace(
             name="Member",
@@ -96,6 +99,7 @@ def _member(state: PlaybackState, elapsed: float, *, synced_to: str | None = Non
             active_source=source,
         ),
     )
+    player.resolve_output_player = lambda: player
     return cast("Player", player)
 
 
