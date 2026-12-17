@@ -76,6 +76,8 @@ class PlayerQueueData:
     # Keep the interrupted flow identity until the replacement stream is confirmed,
     # including the gap after a resume command when speech metadata may be cleared.
     interrupted_flow_session_id: str | None = None
+    # play_media asked for a fade-in: the playback it starts fades in, once.
+    fade_in_next_start: bool = False
     play_action_refcount: int = 0
     last_counted_play: str | None = None
     # session_id whose flow stream was fully generated

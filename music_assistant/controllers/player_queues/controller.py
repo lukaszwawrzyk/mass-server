@@ -505,6 +505,7 @@ class PlayerQueuesController(QueueLoaderMixin, PlaybackTrackerMixin, StreamFeede
         sort_by: str | None = None,
         start_from_beginning: bool = False,
         shuffle: bool | None = None,
+        fade_in: bool = False,
     ) -> None:
         """
         Play media item(s) on the given queue.
@@ -523,6 +524,8 @@ class PlayerQueuesController(QueueLoaderMixin, PlaybackTrackerMixin, StreamFeede
             (an always-on smart mix). Omit to follow the queue's own shuffle setting, which media
             with an order of its own (album, podcast, episode, audiobook, audio source) switches
             off; the first item of a batch decides for the whole batch.
+        :param fade_in: Fade in the playback this request starts (play/replace, or a finished
+            queue continued by an addition), like a resume after a long pause does.
         """
         self._check_player_permission(queue_id)
         if not self.get(queue_id):
@@ -533,17 +536,23 @@ class PlayerQueuesController(QueueLoaderMixin, PlaybackTrackerMixin, StreamFeede
         if (source_uri := await _resolve_audio_source_request(media)) is not None:
             await self.mass.players.select_source(queue_id, source_uri)
             return
-        # Lock is acquired by the @handle_play_action decorator on the internal handler
-        await self._handle_play_media(
-            queue_id,
-            media,
-            option,
-            radio_mode,
-            start_item,
-            sort_by,
-            start_from_beginning,
-            shuffle,
-        )
+        queue_data = self._queue_data[queue_id]
+        queue_data.fade_in_next_start = fade_in
+        try:
+            # Lock is acquired by the @handle_play_action decorator on the internal handler
+            await self._handle_play_media(
+                queue_id,
+                media,
+                option,
+                radio_mode,
+                start_item,
+                sort_by,
+                start_from_beginning,
+                shuffle,
+            )
+        finally:
+            # an addition that started nothing must not fade a later, unrelated start
+            queue_data.fade_in_next_start = False
 
     @api_command("player_queues/move_item", required_scope=Scope.QUEUES_CONTROL)
     def move_item(self, queue_id: str, queue_item_id: str, pos_shift: int = 1) -> None:
@@ -2259,6 +2268,9 @@ class PlayerQueuesController(QueueLoaderMixin, PlaybackTrackerMixin, StreamFeede
         self._set_transitioning(queue_id, True)
         try:
             queue_data = self._queue_data[queue_id]
+            if queue_data.fade_in_next_start:
+                queue_data.fade_in_next_start = False
+                fade_in = True
             queue = queue_data.queue
             queue.resume_pos = 0
             # A queue picked up from its end plays its items over from the start, so a resume point
